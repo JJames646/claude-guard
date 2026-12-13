@@ -7,7 +7,7 @@ let icons = stage.appendingPathComponent("Guard.iconset")
 try files.createDirectory(at: icons, withIntermediateDirectories: true)
 
 let team = CommandLine.arguments[2]
-let version = "3.1.0", build = "4"
+let version = "3.1.0", build = "5"
 let repo = "JJames646/claude-guard"
 let native = ProcessInfo.processInfo.environment["GUARD_BACKEND"] == "native"
 let hostID = "local.james.claudeguard2"

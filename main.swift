@@ -796,7 +796,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPo
             panel.performClose(nil)
         } else if let button = status.button {
             NSApp.activate(ignoringOtherApps: true)
-            panel.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            // 启动初期或菜单栏空间不足时，状态项可能还没有可见位置。
+            if window.isVisible, let view = window.contentView,
+               button.window?.screen == nil || button.window?.frame.isEmpty == true {
+                let y = view.isFlipped ? view.bounds.maxY - 44 : view.bounds.minY + 22
+                let anchor = NSRect(x: 15, y: y, width: 130, height: 22)
+                panel.show(relativeTo: anchor, of: view, preferredEdge: .maxX)
+            } else {
+                panel.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            }
             model.tick()
         }
     }
