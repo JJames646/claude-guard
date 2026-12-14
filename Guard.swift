@@ -58,7 +58,7 @@ struct DisconnectProtection {
 final class GuardModel: ObservableObject {
     let protection = Protection()
     private var disconnectProtection = DisconnectProtection()
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
     private let path = NWPathMonitor()
     private var timer: Timer?
     private var revision = 0
@@ -70,6 +70,14 @@ final class GuardModel: ObservableObject {
     @Published private(set) var primaryTunnel: String?
     @Published private(set) var warnings: [String] = []
     @Published private(set) var targets: [GuardTarget]
+    @Published var targetDraft: [GuardTarget]?
+    @Published private(set) var installedApps: [GuardTarget] = []
+    @Published private(set) var scanningApps = false
+    @Published private(set) var discoveryNote = ""
+    @Published private(set) var autoScanAI: Bool
+    @Published private(set) var autoAddAI: Bool
+    private(set) var ignoredAI: Set<String>
+    private var nextScan = ContinuousClock.now
     @Published private(set) var readings: [String: AppReading] = [:]
     @Published private(set) var watching = false
     private var sampling = false
@@ -123,8 +131,12 @@ final class GuardModel: ObservableObject {
     var notify: (() -> Void)?
     var visible: () -> Bool = { false }
 
-    init() {
-        targets = protection.bridge == nil ? [.claude] : GuardTarget.load(.standard)
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        autoScanAI = defaults.object(forKey: "autoScanAI") as? Bool ?? true
+        autoAddAI = defaults.object(forKey: "autoAddAI") as? Bool ?? true
+        ignoredAI = Set(defaults.stringArray(forKey: "ignoredAI") ?? [])
+        targets = protection.bridge == nil ? [.claude] : GuardTarget.load(defaults)
         let auto = defaults.object(forKey: "automatic") as? Bool ?? true
         automatic = auto
         paused = !auto || defaults.bool(forKey: "manualPause")
@@ -147,7 +159,47 @@ final class GuardModel: ObservableObject {
         }
     }
 
-    func saveTargets(_ selection: [GuardTarget]) -> String? {
+    func setDiscovery(scan: Bool, add: Bool) {
+        autoScanAI = scan
+        autoAddAI = add
+        defaults.set(scan, forKey: "autoScanAI")
+        defaults.set(add, forKey: "autoAddAI")
+        discoveryNote = ""
+        if scan { scanApps() }
+    }
+
+    func scanApps(manual: Bool = false) {
+        guard protection.bridge != nil, !scanningApps, manual || autoScanAI else { return }
+        nextScan = .now.advanced(by: .seconds(30))
+        scanningApps = true
+        DispatchQueue.global(qos: .utility).async {
+            let apps = GuardTarget.scan()
+            DispatchQueue.main.async {
+                self.scanningApps = false
+                if manual || self.autoScanAI { self.acceptScan(apps) }
+            }
+        }
+    }
+
+    func acceptScan(_ apps: [GuardTarget]) {
+        if installedApps != apps { installedApps = apps }
+        guard autoScanAI, autoAddAI else { return }
+        let selection = GuardTarget.discovered(apps, current: targets, excluding: ignoredAI)
+        guard selection != targets else { discoveryNote = ""; return }
+        // 避免用后台结果覆盖草稿；有运行中的受管进程时不卸载正在生效的规则。
+        if targetDraft != nil {
+            discoveryNote = "保存或撤销更改后再更新应用列表"
+            return
+        }
+        if let issue = saveTargets(selection, discovered: true) {
+            discoveryNote = "待更新：\(issue)"
+            return
+        }
+        discoveryNote = ""
+        log("已自动更新 AI 应用列表")
+    }
+
+    func saveTargets(_ selection: [GuardTarget], discovered: Bool = false) -> String? {
         guard let bridge = protection.bridge, bridge.online || bridge.canStart else { return "请等待通道切换完成" }
         guard Set(selection.map(\.id)).count == selection.count, selection.allSatisfy(\.valid) else {
             return "存在无效或重复的路径，请重新选择"
@@ -167,6 +219,10 @@ final class GuardModel: ObservableObject {
             }) { return "请先退出要移除的受管应用" }
         }
         do { try GuardTarget.save(selection, to: defaults) } catch { return "无法保存应用列表" }
+        if !discovered { ignoredAI.formUnion(targets.filter(\.isAI).map(\.discoveryKey)) }
+        ignoredAI.formUnion(selection.filter { $0.isAI && !$0.enabled }.map(\.discoveryKey))
+        ignoredAI.subtract(active.map(\.discoveryKey))
+        defaults.set(ignoredAI.sorted(), forKey: "ignoredAI")
         targets = selection
         if changed {
             readings = [:]
@@ -486,6 +542,7 @@ final class GuardModel: ObservableObject {
         syncLogin()
         let live = claudeEnabled && !NSRunningApplication.runningApplications(withBundleIdentifier: Route.identifier).isEmpty
         if live != running { running = live }
+        if !sleeping && autoScanAI && ContinuousClock.now >= nextScan { scanApps() }
         if !sleeping && ContinuousClock.now >= nextReading {
             nextReading = .now.advanced(by: .seconds(3))
             refreshReadings()

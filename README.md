@@ -1,51 +1,99 @@
-# Claude Guard
+<p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
 
-面向 macOS 的应用网络监控与出口核验工具。参考 [AI NetGuard](https://github.com/Denszh/ai-net-guard)，结合 [ProxyBridge](https://github.com/InterceptSuite/ProxyBridge) 系统级过滤与安全阀门代理。可手动选择多个应用，在菜单栏查看通道、流量、连接和告警。
+![Claude Guard: See where your AI apps connect](assets/branding/banner-EN.jpg)
 
-**当前状态：3.1.0 本机预览版，Apple Silicon，macOS 14 及以上。** 尚未提供经过 Apple 公证的正式安装包。非 Anthropic 官方产品。
+<p align="center">
+  <a href="https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-v3.2.0-macOS-arm64.zip"><img alt="Download macOS ZIP" src="https://img.shields.io/badge/Download_macOS_ZIP-Apple_Silicon-067660?style=for-the-badge&amp;logo=apple"></a>
+  <a href="https://github.com/JJames646/claude-guard/releases/tag/v3.2.0"><img alt="Release 3.2.0" src="https://img.shields.io/badge/GitHub-v3.2.0-156298?style=for-the-badge&amp;logo=github"></a>
+</p>
+<p align="center"><a href="docs/installation.md">Installation &amp; permissions</a> · <a href="https://github.com/JJames646/claude-guard/releases/download/v3.2.0/SHA256SUMS.txt">SHA-256</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="https://github.com/JJames646/claude-guard/issues">Report an issue</a></p>
 
-## 两种通道
+**Claude Guard** is a macOS menu bar app that discovers AI apps and checks the public IP of your existing proxy. See the route, live traffic and connection decisions together. Your proxy client still handles server selection. Guard needs no subscription URL.
 
-| 模式 | 管理范围 | 限制 |
+**macOS 14 or later · Apple Silicon · Simplified Chinese interface.** The [app ZIP](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-v3.2.0-macOS-arm64.zip) is ad hoc signed, not notarized by Apple. System filtering requires separate approval for ProxyBridge. This project is independent of Anthropic.
+
+## Current project state
+
+The GitHub repository has no declared license for Claude Guard's own code yet. Third-party components retain their original licenses. Do not assume the overall repository is MIT-licensed.
+
+## 45-second tour
+
+[![Download the English video](assets/branding/film-EN.jpg)](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-EN.mp4)
+
+[English video](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-EN.mp4) · [中文视频](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-ZH.mp4) · [English subtitles](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-EN.srt) · [中文字幕](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-ZH.srt)
+
+`00:04` Route · `00:09` Discovery · `00:15` App selection · `00:21` Modes · `00:27` Traffic and alerts · `00:38` Menu bar and setup
+
+The videos and screenshots use native views from this build with demo data. Graphs and counters do not represent your network.
+
+## Quick start
+
+1. Unzip and drag `Claude Guard 3.app` into Applications. Start your proxy client. Its system HTTP and HTTPS proxies must share one port on `127.0.0.1`.
+2. Review **App Monitor (应用监控)**. Automatic discovery and addition are on by default. Turn off automatic addition or stop background scanning under **Settings (设置)**. Other apps and standalone CLI executables can be selected manually.
+3. Choose a mode below. Use **Setup (新手三步)** to review the proxy, confirm the client and exit, then recheck the channel. **Listed does not mean protected**. Check the channel status before starting the selected apps.
+
+[First launch, extension approval, updates and rollback](docs/installation.md)
+
+## Which mode fits?
+
+| Mode | What it controls | What to check |
 | --- | --- | --- |
-| 系统级过滤 | 通过已授权的 ProxyBridge 4.3.0 限制匹配程序的连接，覆盖范围比仅设置代理更广 | 依赖扩展、进程匹配和已载入的规则。退出 Guard 或扩展失效后不保证继续拦截 |
-| 安全阀门代理 | 管理经本机入口转发的连接，不要求网络扩展 | 应用可能忽略代理配置；其他路径不受控，不能阻止直连 |
+| System filtering (系统级过滤) | Authorized ProxyBridge 4.3.0 rules can restrict matching connections even when an app ignores proxy settings. | Requires a working extension, a matching process and loaded rules. Quitting Guard or losing the extension can remove those restrictions. |
+| Guard Proxy (安全阀门代理) | Only connections entering Guard's local proxy. No network extension required. | An app can ignore proxy settings. This mode cannot block direct connections outside that listener. |
 
-两种模式使用同一个已确认的上游。应用选择相互独立，不是每个应用各自一条代理线路。现有断线暂停与恢复进程功能只针对经核实的 Claude 主程序，不会任意暂停其他应用。
+Select apps individually. They share one confirmed upstream, not a separate proxy per app. Process suspension and recovery apply only to the verified Claude main process.
 
-## 安装与首次使用
+## Apps and routing
 
-1. 从[发布页](https://github.com/JJames646/claude-guard/releases)获取适合本机的正式版本，或使用下方命令本地构建。退出旧版后只保留一份应用，旧版压缩包可用于回退。
-2. 已有代理客户端应提供同一回环端口的系统 HTTP 和 HTTPS 代理。无需输入订阅或账户信息。仅检测到 TUN、PAC 或 SOCKS 不代表可用。
-3. 打开「应用监控」。Claude 默认选中；扫描其他应用不会自动启用。可搜索本机应用、选取文件，或使用命令行程序的绝对路径。点「应用更改」保存。
-4. 系统级过滤需要安装并在 macOS 中授权 ProxyBridge。更换规则前先退出受管应用。代理模式无需这个授权。未加载时不要把“已选”当成“已保护”。
-5. 在「新手三步」核对代理、确认出口并复检。启动应用前检查通道是否就绪。命令行程序需要自行支持当前代理入口；Guard 不会替你执行命令。
-6. 「设置」中的登录启动使用 macOS 登录项，可能需要本人批准。可关闭后台自动检测与启动。卸载前请先退出应用并关闭登录项。
+| <img src="assets/icons/Claude.png" width="48" alt="Claude"> | <img src="assets/icons/ChatGPT.png" width="48" alt="ChatGPT"> | <img src="assets/icons/ProxyBridge.png" width="48" alt="ProxyBridge"> | <img src="assets/icons/Shadowrocket.png" width="48" alt="Shadowrocket"> |
+| :---: | :---: | :---: | :---: |
+| Claude | ChatGPT | ProxyBridge filter | Example client: Shadowrocket |
 
-## 数据含义与隐私
+Discovery recognizes Claude, ChatGPT, Codex, Cursor, Antigravity, Windsurf, Muse, Grok Bot, Perplexity, Poe, Zed, Gemini, OpenCode, Ollama and LM Studio by `.app` name. Add renamed apps manually. Guard identifies the proxy by its system settings and listening process, not by a required brand.
 
-- 扫描应用目录、读取进程可执行路径和系统流量计数，不采集命令行参数、对话或会话凭据。被识别为 Codex 的应用仅显示为已排除。不要添加共享解释器或上游代理本身。
-- 本地偏好保存所选路径、出口摘要、设置、近期事件和日流量。应用列表不上传。应用行显示系统当前可归属的进程字节数，可能包含非代理流量；通道流量只统计入口实际转发的字节，二者不能相加。
-- 放行指入口接受转发，不表示远端请求成功。拦截为入口拒绝加上匹配的系统阻断事件；主动断开的旧连接另计。会话记录为共享入口数据，不能分摊到单个应用。
-- 新连接触发出口核验，并发连接可共享尚在进行的核验。IP 属性、质量、风险按有效来源独立判断，缺失或冲突时不编造结论。出口、时区与网络体检不等同于账号风险。
-- 检测会请求 ipify、ipwho.is、IPPure、IP99、IPYou 和 IPOK 等第三方服务，服务方可看到请求出口，部分查询包含出口地址。WebRTC 项仅检查本机 WebKit 接口，并非其他应用的泄漏测试。
-- GitHub 检查在启动后及每六小时运行，也可手动触发。只把本仓库正式版本作为更新候选；参考项目仅显示版本。仓库不公开或没有版本时，匿名检查可能取不到结果。预览版不自动替换程序。
+## Screenshots
 
-## 构建与验证
+| System filtering and exit status | Local proxy and connection counts |
+| --- | --- |
+| ![System dashboard](assets/screenshots/overview.png) | ![Proxy dashboard](assets/screenshots/proxy.png) |
+| **App selection and exclusions** | **Discovery and update settings** |
+| ![App monitor](assets/screenshots/monitor.png) | ![Settings](assets/screenshots/settings.png) |
+| **Last 60 seconds and daily totals** | **Three-step setup** |
+| ![Statistics](assets/screenshots/stats.png) | ![Setup](assets/screenshots/setup.png) |
 
-需安装 Apple 命令行开发工具。在项目目录执行：
+[Menu bar panel](assets/screenshots/quick.png) · [Session alerts](assets/screenshots/alerts.png)
 
-```sh
-bash build.sh
-```
+## Reading the numbers
 
-脚本输出临时目录中的 `.app` 并运行本机检查。可选的首个参数是已验证的 ProxyBridge 安装包与许可文件所在目录；未打包时由设置页打开官方发布页。普通构建不下载依赖、不加载系统过滤规则。联网复测在构建目录运行：
+- **Accepted** means the local listener admitted a connection, not that the remote request succeeded. **Blocked** adds listener rejections and matched system blocks. **Revoked** counts active connections explicitly closed by Guard. These session totals are shared by mode, not attributed to individual apps.
+- App rows show process bytes reported by macOS and may include unproxied traffic. Channel totals count only forwarded bytes. Do not add the two.
+- New connections trigger an exit check. Concurrent requests can share a check in progress. Network type, origin and risk use separate evidence. Missing or conflicting data can remain unknown. Neither IP details nor the setup score predict account status.
+
+## Privacy
+
+Local scans inspect app directories, executable paths and traffic counters, not command arguments, conversations or credentials. App selection, paths, exit fingerprint, preferences, recent events and daily totals stay on the Mac. The app list is not uploaded.
+
+Exit checks contact ipify, ipwho.is, IPPure, IP99, IPYou and IPOK. Providers can see the exit IP and some requests contain that address. The WebRTC check only tests the local WebKit interface, not other apps. Optional update checks contact GitHub after launch and every six hours. Only this repository offers app updates; upstream versions are informational. Downloads do not silently replace the app.
+
+## FAQ
+
+**Can I skip one app?** Disable or remove it in App Monitor and apply changes. Guard remembers your choice on this Mac. Toggle it back on or select **Restore (恢复添加)** and apply. Removing an entry does not uninstall the app.
+
+**Why is a new app missing?** Background discovery runs about every 30 seconds. Save or discard pending edits first. If active system rules must change, quit the affected apps so the next scan can apply the change.
+
+**Why isn't TUN enough?** A TUN interface, PAC or SOCKS alone does not satisfy the HTTP proxy requirement. Check the system proxy, client and exit, then extension approval.
+
+## Build and verify
+
+With Apple command line developer tools installed, run `bash build.sh` in this repository. It builds a temporary `.app` and runs local checks without downloading dependencies or loading system rules. The optional first argument is a directory containing the verified ProxyBridge installer and its license. Otherwise Settings links to the vendor release.
+
+Optional network checks from the resulting build directory:
 
 ```sh
 ./Check "Claude Guard 3.app/Contents/Info.plist" --live
 ```
 
-以下为单独的系统集成测试。仅在专用测试环境、已授权扩展、Guard 与独立 ProxyBridge 均退出时使用。测试会临时启用系统扩展，只给本次创建的应用包和命令行探针设置规则，结束后卸载测试规则。
+For a dedicated test Mac only, quit Guard and standalone ProxyBridge first. This separate integration test requires an approved extension. It temporarily loads rules for its own test app and executable and removes them on completion. Run from the repository:
 
 ```sh
 work="$(mktemp -d)"
@@ -53,14 +101,10 @@ xcrun swiftc Policy.swift Channel.swift ProxyBridge.swift Applications.swift tes
 "$work/SystemCheck" --local-system-test
 ```
 
-## 发布与回退
+Version, build number and repository are in `scripts/Package.swift`. [Signing builds](docs/installation.md#signing-builds) · [Star history](https://star-history.com/#JJames646/claude-guard&Date)
 
-版本号、构建号和仓库名在 `scripts/Package.swift` 中维护。正式构建需要 `SIGN_IDENTITY`、`TEAM_ID`、`SPARKLE_ARCHIVE`（官方 Sparkle 2.10.1 压缩包）与 `SPARKLE_PUBLIC_KEY`（EdDSA 公钥）。签名不切换默认后端。`Filter/` 中的独立原生扩展是仅适用于 Claude 的实验构建，不是默认多应用后端。
+## Credits and licensing
 
-正式分发前需完成签名、公证、安装包验证及跨版本升级测试。只在本地保管更新私钥。发布时把签名更新包、指向对应版本下载地址的 `appcast.xml` 和中文更新说明放在同一正式 Release。暂停通道并退出受管应用后再确认安装。更新失败时，退出新版，解压并恢复此前验证过的备份；旧版不支持多应用规则。
-
-## 致谢与许可
-
-- AI NetGuard：参考三步引导、面板、应用扫描和流量采集等实现，改编说明与 MIT 许可见 [AI-NetGuard-LICENSE.txt](AI-NetGuard-LICENSE.txt)。
-- ProxyBridge：外部网络扩展，随包分发时附原始 MIT 许可证。Sparkle 正式构建附带原许可。GitHub 标志用于指向 GitHub 项目。
-- 第三方组件遵循各自的许可。此仓库新增代码的对外授权范围待项目所有者确认。
+- [AI NetGuard](https://github.com/Denszh/ai-net-guard) informed onboarding, dashboard, discovery and traffic collection. See [adaptations and MIT notice](AI-NetGuard-LICENSE.txt).
+- [ProxyBridge](https://github.com/InterceptSuite/ProxyBridge) is a separate extension. The bundled installer includes its original MIT notice alongside it. Sparkle builds include its license. Product icons identify their respective owners.
+- Third-party licenses apply to their components. No separate license has been specified for new code in this repository.

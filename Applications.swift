@@ -12,18 +12,16 @@ struct GuardTarget: Codable, Equatable, Identifiable {
     static let claude = GuardTarget(path: Route.claude, enabled: true, pinned: true)
     static let ai = ["claude", "antigravity", "chatgpt", "codex", "cursor", "windsurf", "muse",
                      "grok bot", "perplexity", "poe", "zed", "gemini", "opencode", "ollama", "lm studio"]
-    var isAI: Bool { Self.ai.contains(name.lowercased()) }
-    var excluded: Bool {
-        path.lowercased().contains("codex") ||
-            (isApp && Bundle(url: url)?.bundleIdentifier?.lowercased().contains("codex") == true)
-    }
+    var isAI: Bool { isApp && Self.ai.contains(name.lowercased()) }
+    // 同一款应用移到个人目录后仍遵循用户的移除决定。命令行程序只手动添加。
+    var discoveryKey: String { isAI ? name.lowercased() : path }
 
     // 过滤器将分号和通配符解释为规则。仅接受单一的、用户选中的实际路径。
     var valid: Bool {
         guard path.hasPrefix("/"), !path.contains("//"), Self.realPath(url) == path || path == Route.claude,
               path.rangeOfCharacter(from: CharacterSet(charactersIn: ";*?,").union(.controlCharacters)) == nil,
               path == path.trimmingCharacters(in: .whitespacesAndNewlines),
-              !excluded, !path.contains(".app/"),
+              !path.contains(".app/"),
               !["claude guard", "claude guard 3", "proxybridge", "ainetguard"].contains(name.lowercased())
         else { return false }
         if path == Route.claude { return true }
@@ -63,13 +61,26 @@ struct GuardTarget: Codable, Equatable, Identifiable {
             for url in files ?? [] where url.pathExtension.lowercased() == "app" {
                 guard let path = realPath(url) else { continue }
                 let target = Self(path: path)
-                if target.isApp, target.excluded || target.valid, seen.insert(target.id).inserted { list.append(target) }
+                if target.isApp, target.valid, seen.insert(target.id).inserted { list.append(target) }
             }
         }
         return list.sorted {
             if $0.isAI != $1.isAI { return $0.isAI }
             return $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
+    }
+
+    static func discovered(_ installed: [Self], current: [Self], excluding ignored: Set<String>) -> [Self] {
+        var seen = ignored.union(current.map(\.discoveryKey))
+        var selection = current.compactMap { item -> Self? in
+            guard item.isAI, !item.valid else { return item }
+            guard let moved = installed.first(where: { $0.discoveryKey == item.discoveryKey }) else { return nil }
+            return Self(path: moved.path, enabled: item.enabled, pinned: item.pinned)
+        }
+        for item in installed where item.isAI && seen.insert(item.discoveryKey).inserted {
+            selection.append(Self(path: item.path, enabled: true))
+        }
+        return selection
     }
 
     static func load(_ defaults: UserDefaults) -> [Self] {

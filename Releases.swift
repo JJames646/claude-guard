@@ -15,10 +15,19 @@ enum Project {
 }
 
 struct Release: Decodable, Equatable {
+    struct Asset: Decodable, Equatable { let name: String }
     let tag_name: String
     let prerelease: Bool
     let draft: Bool
     let body: String?
+    var assets: [Asset]? = nil
+
+    var downloadPath: String? {
+        guard !draft, !prerelease, Self.numbers(tag_name) != nil else { return nil }
+        let file = "ClaudeGuard-\(tag_name)-macOS-arm64.zip"
+        guard assets?.contains(where: { $0.name == file }) == true else { return nil }
+        return "/releases/download/\(tag_name)/\(file)"
+    }
 
     static func numbers(_ tag: String) -> [Int]? {
         let text = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
@@ -57,13 +66,20 @@ struct Release: Decodable, Equatable {
     @Published private(set) var status = "尚未检查"
     @Published private(set) var upstream: [String: String] = [:]
     @Published private(set) var checking = false
+    @Published var automatic = !UserDefaults.standard.bool(forKey: "disableUpdateChecks") {
+        didSet {
+            UserDefaults.standard.set(!automatic, forKey: "disableUpdateChecks")
+            if automatic { start() }
+            else { timer?.invalidate(); timer = nil }
+        }
+    }
     private var timer: Timer?
     #if canImport(Sparkle)
     private lazy var installer = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
     #endif
 
     func start() {
-        guard timer == nil else { return }
+        guard automatic, timer == nil else { return }
         let job = Timer(fire: Date().addingTimeInterval(5), interval: 21600, repeats: true) { _ in
             Task { @MainActor in self.check() }
         }
@@ -83,7 +99,7 @@ struct Release: Decodable, Equatable {
                 let release = try await Release.fetch(Project.repository)
                 available = release.flatMap { $0.newer(than: Project.version) ? $0 : nil }
                 status = available.map { "可更新至 \($0.tag_name)" } ??
-                    (release == nil ? "无可访问的正式版本" : "已是最新版本")
+                    (release == nil ? "尚未找到可下载的版本" : "已是最新版本")
             } catch { status = "检查失败，请重试" }
             upstream = [Project.reference: await reference?.tag_name ?? "未获取",
                         Project.bridge: await bridge?.tag_name ?? "未获取"]
@@ -91,11 +107,11 @@ struct Release: Decodable, Equatable {
     }
 
     func install() {
-        guard available != nil else { return }
+        guard let available else { return }
         #if canImport(Sparkle)
         installer.checkForUpdates(nil)
         #else
-        NSWorkspace.shared.open(Project.page(Project.repository, "/releases"))
+        NSWorkspace.shared.open(Project.page(Project.repository, available.downloadPath ?? "/releases"))
         #endif
     }
 }
@@ -146,8 +162,8 @@ struct UpdateDetails: View {
                     Text("请先退出受管应用并暂停通道。").font(.caption)
                 }
                 #else
-                Button("查看发布包", action: updates.install)
-                Text("本机预览版尚未启用签名安装。").font(.caption)
+                Button(release.downloadPath == nil ? "查看发布包" : "下载 macOS 安装包", action: updates.install)
+                Text("下载后请退出 Guard，再替换应用。").font(.caption)
                 #endif
             }
             Button("重新检查", action: updates.check).disabled(updates.checking)

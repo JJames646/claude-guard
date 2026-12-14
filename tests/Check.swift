@@ -56,7 +56,7 @@ import Network
         let suite = "Guard.Test.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
-        check(GuardTarget.load(defaults) == [.claude], "新用户只启用 Claude")
+        check(GuardTarget.load(defaults) == [.claude], "首次扫描前的默认应用为 Claude")
         var first = GuardTarget(path: "/usr/bin/curl", enabled: true)
         var second = GuardTarget(path: "/usr/bin/nc", enabled: true, pinned: true)
         let disabled = GuardTarget(path: "/bin/sleep")
@@ -79,12 +79,13 @@ import Network
               "停用全部应用不产生空范围规则")
         try GuardTarget.save([], to: defaults)
         check(GuardTarget.load(defaults).isEmpty, "清空列表后不默认重新接管")
-        for path in ["/Applications/Codex.app", "/bin/sh", "/tmp/Bad;*.app", "/tmp/*", "/tmp/../bin/sleep", "/bin"] {
+        for path in ["/bin/sh", "/tmp/Bad;*.app", "/tmp/*", "/tmp/../bin/sleep", "/bin"] {
             check(!GuardTarget(path: path).valid, "拒绝无效或不受管目标 \(path)")
         }
         let installed = GuardTarget.scan()
-        check(Set(installed.map(\.id)).count == installed.count && !installed.contains { $0.excluded && $0.valid },
-              "真实应用扫描去重，Codex 可见但不能加入接管")
+        check(Set(installed.map(\.id)).count == installed.count && installed.allSatisfy(\.valid),
+              "真实应用扫描去重且候选项均有效")
+        try checkDiscovery()
         check(!installed.drop(while: \.isAI).contains(where: \.isAI), "AI 应用排列优先")
         check(AppReading.resolveCLI("/bin/sleep")?.name == "sleep" && AppReading.resolveCLI("sleep 10") == nil,
               "仅接受程序，不接受含参数的命令")
@@ -103,7 +104,81 @@ import Network
               "多位版本号按数值比较")
         check(!Release(tag_name: "v4.0", prerelease: true, draft: false, body: nil).newer(than: "3.1.0"),
               "排除预发布")
+        let asset = "ClaudeGuard-v3.2.0-macOS-arm64.zip"
+        var release = Release(tag_name: "v3.2.0", prerelease: false, draft: false, body: nil)
+        check(release.downloadPath == nil, "未上传 ZIP 时不构造失效下载地址")
+        release.assets = [.init(name: asset)]
+        check(release.newer(than: "3.1.0") && release.downloadPath == "/releases/download/v3.2.0/\(asset)",
+              "识别更新并直接下载对应版本应用包")
         try checkConcurrentClients()
+    }
+
+    static func checkDiscovery() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let suite = "Guard.Discovery.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? fm.removeItem(at: dir)
+        }
+        func install(_ name: String, _ id: String) throws {
+            let bundle = dir.appendingPathComponent(name + ".app/Contents")
+            try fm.createDirectory(at: bundle.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
+            let info = ["CFBundleIdentifier": id, "CFBundleExecutable": name, "CFBundlePackageType": "APPL"]
+            try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+                .write(to: bundle.appendingPathComponent("Info.plist"))
+            try fm.copyItem(at: URL(fileURLWithPath: "/usr/bin/true"), to: bundle.appendingPathComponent("MacOS/" + name))
+        }
+        try install("ChatGPT", "com.openai.codex")
+        try install("Codex", "test.codex")
+        try install("Other", "test.other")
+        let model = GuardModel(defaults: defaults)
+        let initial = GuardTarget.scan(in: [dir, dir])
+        model.acceptScan(initial)
+        check(initial.count == 3 && Set(model.enabledTargets.map(\.name)) == ["Claude", "ChatGPT", "Codex"],
+              "公版自动加入 ChatGPT 和 Codex，非 AI 应用仅供手动选择")
+        let gpt = model.targets.first { $0.name == "ChatGPT" }!
+        var disabled = model.targets.first { $0.name == "Codex" }!
+        disabled.enabled = false
+        check(model.saveTargets([.claude, disabled]) == nil, "移除和停用应用")
+        let restored = GuardModel(defaults: defaults)
+        restored.acceptScan(initial)
+        check(restored.targets == [.claude, disabled], "恢复偏好后不会重新添加或启用")
+        check(restored.saveTargets(restored.targets + [gpt]) == nil && !restored.ignoredAI.contains("chatgpt"),
+              "允许手动恢复本机排除项")
+        try install("Cursor", "test.cursor")
+        let next = GuardTarget.scan(in: [dir])
+        restored.setDiscovery(scan: false, add: true)
+        restored.acceptScan(next)
+        check(restored.targets.count == 3 && !GuardModel(defaults: defaults).autoScanAI, "关闭扫描后手动刷新不自动添加")
+        defaults.set(true, forKey: "autoScanAI")
+        defaults.set(false, forKey: "autoAddAI")
+        let manual = GuardModel(defaults: defaults)
+        manual.acceptScan(next)
+        check(manual.installedApps.count == 4 && manual.targets.count == 3, "关闭自动添加仍能扫描")
+        defaults.set(true, forKey: "autoAddAI")
+        let live = GuardModel(defaults: defaults)
+        live.targetDraft = []
+        live.acceptScan(next)
+        check(live.targets.count == 3 && live.targetDraft == [], "后台扫描不覆盖未保存的编辑")
+        live.targetDraft = nil
+        live.acceptScan(next)
+        live.acceptScan(next)
+        check(live.targets.count == 4 && live.enabledTargets.contains { $0.name == "Cursor" } &&
+              !live.enabledTargets.contains { $0.name == "Codex" }, "发现新安装应用只加入一次，不影响其他开关")
+        let userApps = dir.appendingPathComponent("Applications")
+        try fm.createDirectory(at: userApps, withIntermediateDirectories: false)
+        try fm.moveItem(at: disabled.url, to: userApps.appendingPathComponent("Codex.app"))
+        live.acceptScan(GuardTarget.scan(in: [dir, userApps]))
+        check(live.targets.contains { $0.name == "Codex" && $0.path != disabled.path && !$0.enabled },
+              "应用迁移目录后更新路径并保留停用状态")
+        try fm.removeItem(at: gpt.url)
+        live.acceptScan(GuardTarget.scan(in: [dir, userApps]))
+        check(!live.targets.contains(gpt) && !live.ignoredAI.contains("chatgpt"), "卸载不等于手动排除")
+        try install("ChatGPT", "com.openai.codex")
+        live.acceptScan(GuardTarget.scan(in: [dir, userApps]))
+        check(live.enabledTargets.contains(gpt), "重新安装后自动恢复")
     }
 
     static func checkConcurrentClients() throws {

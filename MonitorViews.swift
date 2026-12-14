@@ -88,23 +88,11 @@ private struct TargetIcon: View {
 struct MonitorEditor: View {
     @ObservedObject var model: GuardModel
     @Binding var draft: [GuardTarget]?
-    @State private var installed: [GuardTarget] = []
-    @State private var scanning = false
     @State private var cli = false
     @State private var query = ""
     @State private var executable = ""
     @State private var feedback = ""
     private var items: [GuardTarget] { draft ?? model.targets }
-
-    private func scan() {
-        guard !scanning else { return }
-        scanning = true
-        Task {
-            let result = await Task.detached(priority: .utility) { GuardTarget.scan() }.value
-            installed = result
-            scanning = false
-        }
-    }
 
     private func add(_ item: GuardTarget?) {
         guard var item, item.isApp != cli else {
@@ -139,7 +127,8 @@ struct MonitorEditor: View {
                     dialog.allowedContentTypes = cli ? [.item] : [.applicationBundle]
                     if dialog.runModal() == .OK, let url = dialog.url { add(GuardTarget.candidate(url)) }
                 } label: { Image(systemName: "folder.badge.plus") }.help("从访达选择")
-                Button(action: scan) { Image(systemName: "arrow.clockwise") }.disabled(scanning).help("重新扫描应用")
+                Button { model.scanApps(manual: true) } label: { Image(systemName: "arrow.clockwise") }
+                    .disabled(model.scanningApps).help("重新扫描应用")
             }
             if cli {
                 HStack {
@@ -151,8 +140,9 @@ struct MonitorEditor: View {
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
                 TextField("搜索应用或路径", text: $query)
-                let matches = installed.filter { query.isEmpty || $0.path.localizedCaseInsensitiveContains(query) }
-                if scanning { ProgressView().controlSize(.small) }
+                let matches = model.installedApps.filter { query.isEmpty || $0.path.localizedCaseInsensitiveContains(query) }
+                if model.scanningApps && matches.isEmpty { ProgressView().controlSize(.small) }
+                else if !model.autoScanAI && model.installedApps.isEmpty { Button("扫描本机应用") { model.scanApps(manual: true) } }
                 else if matches.isEmpty { Text("没有匹配的应用").foregroundStyle(.secondary) }
                 ForEach(matches) { item in
                     HStack {
@@ -163,10 +153,10 @@ struct MonitorEditor: View {
                                 .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                         }
                         Spacer()
-                        if item.excluded {
-                            Text("已排除").font(.caption).foregroundStyle(.secondary).help("Codex 应用标识，不参与接管")
-                        } else if items.contains(where: { $0.id == item.id }) {
+                        if items.contains(where: { $0.id == item.id }) {
                             Text("已添加").font(.caption).foregroundStyle(.mint)
+                        } else if model.ignoredAI.contains(item.discoveryKey) {
+                            Button("恢复添加") { add(item) }.controlSize(.small).help("本机已排除，恢复后需应用更改")
                         } else {
                             Button { add(item) } label: { Label("添加", systemImage: "plus") }.controlSize(.small)
                         }
@@ -188,6 +178,7 @@ struct MonitorEditor: View {
                 }.buttonStyle(.borderedProminent).disabled(items == model.targets)
             }
             if !feedback.isEmpty { Text(feedback).foregroundStyle(.yellow).font(.caption) }
+            if !model.discoveryNote.isEmpty { Text(model.discoveryNote).font(.caption).foregroundStyle(.secondary) }
             if items != model.targets { Text("更改尚未生效").foregroundStyle(.orange).font(.caption) }
             ForEach(items.sorted { $0.pinned && !$1.pinned }) { item in
                 HStack(spacing: 10) {
@@ -204,11 +195,11 @@ struct MonitorEditor: View {
                         .labelsHidden().toggleStyle(.switch).controlSize(.small)
                     Button { draft = items.filter { $0.id != item.id }; feedback = "" } label: {
                         Image(systemName: "trash")
-                    }.help("移出列表，不删除本机应用")
+                    }.help("移出列表并停止自动添加，不删除本机应用")
                 }.buttonStyle(.plain).padding(8).background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 7))
             }
             Divider()
             choices
-        }.onAppear(perform: scan)
+        }.onAppear { model.scanApps() }
     }
 }

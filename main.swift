@@ -108,7 +108,7 @@ private struct GuideHelp: View {
     private let topics = [
         ("系统级过滤", "ProxyBridge 载入规则后，限制选中应用的匹配连接。退出 Guard 或扩展失效会解除限制。"),
         ("安全阀门代理", "只管理进入本机代理入口的连接。应用可能忽略代理设置，不能据此认定直连已被阻止。"),
-        ("应用监控", "扫描仅列出候选项。选中后点「应用更改」。系统规则重新载入前需退出受管应用。"),
+        ("应用监控", "可在设置中分别关闭自动扫描与自动添加。手动停用或移除后不会自动恢复。系统规则重新载入前需退出受管应用。"),
         ("流量与会话", "应用行是系统按进程报告的字节数，可能含非代理流量。通道累计只统计本机入口转发的流量。"),
         ("系统代理与 TUN", "端口来自系统代理配置。发现虚拟网卡不代表每个应用都经由它转发。"),
         ("出口基准", "与本机上次确认的出口比较。未核实时只显示地球图标，IP 属性不代表账号安全。"),
@@ -195,7 +195,6 @@ struct Dashboard: View {
     @State private var checkingSetup = false
     @State private var setupFeedback = ""
     @State private var confirmSwitch = false
-    @State private var draft: [GuardTarget]?
     @State private var showHelp = false
     @State private var showUpdates = false
     @ObservedObject private var updates = UpdateCenter.shared
@@ -506,7 +505,7 @@ struct Dashboard: View {
                 AlertsTabView(model: model)
             } else if selectedTab == .monitor {
                 TargetSummary(model: model) { selectedTab = .monitor }
-                if model.protection.bridge != nil { MonitorEditor(model: model, draft: $draft) }
+                if model.protection.bridge != nil { MonitorEditor(model: model, draft: $model.targetDraft) }
             } else if selectedTab == .setup {
                 modePicker
                 guide
@@ -522,6 +521,15 @@ struct Dashboard: View {
                         SMAppService.openSystemSettingsLoginItems()
                     }.buttonStyle(.link)
                     Toggle("后台自动检测并启动通道", isOn: Binding(get: { model.automatic }, set: model.setAutomatic))
+                    if model.protection.bridge != nil {
+                        Toggle("自动扫描 AI 应用", isOn: Binding(get: { model.autoScanAI }, set: {
+                            model.setDiscovery(scan: $0, add: model.autoAddAI)
+                        }))
+                        Toggle("自动添加新发现的 AI 应用", isOn: Binding(get: { model.autoAddAI }, set: {
+                            model.setDiscovery(scan: model.autoScanAI, add: $0)
+                        })).disabled(!model.autoScanAI)
+                    }
+                    Toggle("自动检查 GitHub 更新", isOn: $updates.automatic)
                     Toggle("网络异常时声音提醒", isOn: $model.alerts).onChange(of: model.alerts) { _, value in
                         UserDefaults.standard.set(!value, forKey: "mute")
                     }

@@ -46,7 +46,7 @@ if [[ -z "$team" ]]; then
         cp "$1/ProxyBridge-v4.3.0-Universal-Installer.pkg" "$1/ProxyBridge-LICENSE.txt" "$app/Contents/Resources/"
     fi
     codesign --force --sign - --timestamp=none "$app"
-    printf '本机预览版，使用 ProxyBridge 需手动安装和授权。\n'
+    printf '使用本地签名，未公证。ProxyBridge 需手动安装和授权。\n'
 else
     codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" ${rights[@]+"${rights[@]}"} "$app"
 fi

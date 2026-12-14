@@ -12,6 +12,8 @@ GuardProxyServer.swift, MonitorEngine.swift and HealthAuditEngine.swift.
 Claude Guard 3.1: installed application discovery, catalog ordering, process
 byte parsing and the monitor editor adapt ConfigStore.swift, SystemCollectors.swift
 and SettingsTabView.swift from v1.3.14.
+Claude Guard 3.2: default AI application discovery references ConfigStore.swift
+from https://github.com/Denszh/ai-net-guard/tree/v1.3.18.
 
 MIT License
 
