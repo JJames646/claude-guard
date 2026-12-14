@@ -16,15 +16,17 @@
 
 The GitHub repository has no declared license for Claude Guard's own code yet. Third-party components retain their original licenses. Do not assume the overall repository is MIT-licensed.
 
-## 45-second tour
+## System filtering in 32 seconds
 
-[![Download the English video](assets/branding/film-EN.jpg)](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-EN.mp4)
+What happens when a proxy drops? See how system filtering can block direct connections from selected apps, even if they ignore the proxy.
 
-[English video](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-EN.mp4) · [中文视频](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-ZH.mp4) · [English subtitles](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-EN.srt) · [中文字幕](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-ZH.srt)
+https://github.com/user-attachments/assets/fb723466-e937-4a00-806f-0ffa6e63a2ff
 
-`00:04` Route · `00:09` Discovery · `00:15` App selection · `00:21` Modes · `00:27` Traffic and alerts · `00:38` Menu bar and setup
+`00:00` Proxy drop · `00:06` Blocking direct connections · `00:11` App selection · `00:15` Auto-discovery · `00:19` Switch to system filtering · `00:23` Traffic
 
-The videos and screenshots use native views from this build with demo data. Graphs and counters do not represent your network.
+[观看中文版](README.zh-CN.md#32-秒看懂系统级过滤) · [Download English MP4](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-EN.mp4) · [下载中文 MP4](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-ZH.mp4) · [English subtitles](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-EN.srt) · [中文字幕](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-ZH.srt)
+
+The animation illustrates how filtering works. The native interface uses sample data, not a live network test.
 
 ## Quick start
 

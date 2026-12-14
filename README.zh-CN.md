@@ -16,15 +16,17 @@
 
 Claude Guard 自身代码目前没有声明整体许可证；第三方代码仍遵循各自原许可。请勿把整个仓库理解为 MIT 授权。
 
-## 45 秒演示
+## 32 秒看懂系统级过滤
 
-[![下载中文演示视频](assets/branding/film-ZH.jpg)](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-ZH.mp4)
+代理掉线后，AI 应用可能绕过代理直接联网。看看系统级过滤如何按应用规则拦截这类直连。
 
-[中文视频](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-ZH.mp4) · [English video](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-EN.mp4) · [中文字幕](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-ZH.srt) · [English subtitles](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-EN.srt)
+https://github.com/user-attachments/assets/a0d0e198-59f6-4165-bdbb-0cb345b8d05e
 
-`00:04` 连接路径 · `00:09` 自动发现 · `00:15` 选择应用 · `00:21` 两种通道 · `00:27` 流量与告警 · `00:38` 菜单栏和向导
+`00:00` 代理掉线 · `00:06` 拦截直连 · `00:11` 选择应用 · `00:15` 自动扫描与添加 · `00:19` 切换到系统级过滤 · `00:23` 通道流量
 
-视频与截图由本版原生界面生成，使用脱敏示例数据。曲线和计数不代表你的实际网络。
+[Watch in English](README.md#system-filtering-in-32-seconds) · [下载中文 MP4](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-ZH.mp4) · [Download English MP4](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-EN.mp4) · [中文字幕](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-ZH.srt) · [English subtitles](https://github.com/JJames646/claude-guard/releases/download/v3.2.0/ClaudeGuard-Promo-EN.srt)
+
+开场动画演示过滤原理。原生界面使用脱敏示例数据，不是实网拦截录像。
 
 ## 快速上手
 
